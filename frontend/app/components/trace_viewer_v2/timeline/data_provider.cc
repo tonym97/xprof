@@ -1,6 +1,7 @@
 #include "frontend/app/components/trace_viewer_v2/timeline/data_provider.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -995,6 +996,38 @@ void DataProvider::ProcessTraceEvents(const ParsedTraceEvents& parsed_events,
 
   process_names_.insert(trace_info.process_names.begin(),
                         trace_info.process_names.end());
+
+  // Detect a new source: an explicit full_timespan that differs from the
+  // current data_time_range_. The `visible_range == Zero` guards below are
+  // designed to preserve the user's pan/zoom across LOD refetches; that
+  // proxy breaks under the controller's placeholder seed, which leaves
+  // visible_range_ at a tiny (0, 1µs) range from a single dummy event.
+  // The first real data load then refuses to overwrite it and the user
+  // lands fully zoomed-in. When `full_timespan` differs from the stored
+  // data_time_range_, treat it as a new trace and reset visible_range_
+  // so the init branches below can re-fire from the new bounds.
+  //
+  // Tolerance: full_timespan arrives in milliseconds and is multiplied by
+  // 1000 to µs. The host's axisBounds round-trips through that conversion
+  // on every refetch, accumulating sub-µs FP error. A strict equality
+  // check here would fire the reset on every refetch and clobber the
+  // user's pan/zoom state (visible blank-canvas symptom). 1µs of slack
+  // is well below any meaningful viewport change.
+  if (parsed_events.full_timespan.has_value()) {
+    constexpr Microseconds kSourceMatchToleranceUs = 1.0;
+    const Microseconds incoming_start =
+        MillisToMicros(parsed_events.full_timespan->first);
+    const Microseconds incoming_end =
+        MillisToMicros(parsed_events.full_timespan->second);
+    const Microseconds start_diff =
+        std::fabs(timeline.data_time_range().start() - incoming_start);
+    const Microseconds end_diff =
+        std::fabs(timeline.data_time_range().end() - incoming_end);
+    if (start_diff > kSourceMatchToleranceUs ||
+        end_diff > kSourceMatchToleranceUs) {
+      timeline.SetVisibleRange(TimeRange::Zero());
+    }
+  }
 
   // Don't need to check for max_time because the TimeRange constructor will
   // handle any potential issues with max_time.
