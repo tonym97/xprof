@@ -380,7 +380,14 @@ EMSCRIPTEN_BINDINGS(trace_event_parser) {
       .function("setVisibleFlowCategory",
                 &traceviewer::Application::SetVisibleFlowCategory)
       .function("setVisibleFlowCategories",
-                &traceviewer::Application::SetVisibleFlowCategories);
+                &traceviewer::Application::SetVisibleFlowCategories)
+      // Read the timeline's current visible range as `{ startMs, endMs }`.
+      // Complements the existing setter `SetVisibleRange(startUs, endUs)`
+      // and lets host applications poll the viewport when the
+      // `fetch_data` event is suppressed by `Timeline::MaybeFetchData`'s
+      // contained-range gate.
+      .function("getVisibleRangeMs",
+                &traceviewer::Application::GetVisibleRangeMs);
 }
 
 }  // namespace traceviewer

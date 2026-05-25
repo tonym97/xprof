@@ -14,6 +14,7 @@
 #include "imgui.h"
 #include "frontend/app/components/trace_viewer_v2/canvas_state.h"
 #include "frontend/app/components/trace_viewer_v2/color/colors.h"
+#include "frontend/app/components/trace_viewer_v2/helper/time_formatter.h"
 #include "frontend/app/components/trace_viewer_v2/scheduler.h"
 #include "frontend/app/components/trace_viewer_v2/timeline/data_provider.h"
 #include "frontend/app/components/trace_viewer_v2/timeline/time_range.h"
@@ -67,6 +68,35 @@ class Application {
 
   void SetVisibleRange(Microseconds start, Microseconds end) {
     timeline_->SetVisibleRange(TimeRange(start, end));
+  }
+
+  // Returns the timeline's current visible time range as a JS object
+  // `{ startMs, endMs }`, with values converted to milliseconds for
+  // parity with the units used by the `fetch_data` event payload.
+  //
+  // Motivation: host applications that build a level-of-detail (LOD)
+  // backend on top of TV2 need to know the user's actual visible range
+  // to issue follow-up queries. The existing `fetch_data` event is
+  // gated on the new viewport not being contained in the last-fetched
+  // range (see `Timeline::MaybeFetchData`), so it does not fire on
+  // zoom-in within already-loaded data or on small pans. There is
+  // currently no other way for JS to learn the viewport, which forces
+  // hosts to either guess or block on a viewport-changed signal.
+  //
+  // Returning `{ startMs: 0, endMs: 0 }` when the timeline has not been
+  // initialized lets callers safely poll during startup without
+  // null-checking on the JS side.
+  emscripten::val GetVisibleRangeMs() const {
+    emscripten::val result = emscripten::val::object();
+    if (timeline_) {
+      const TimeRange& range = timeline_->visible_range();
+      result.set("startMs", MicrosToMillis(range.start()));
+      result.set("endMs", MicrosToMillis(range.end()));
+    } else {
+      result.set("startMs", 0.0);
+      result.set("endMs", 0.0);
+    }
+    return result;
   }
 
   void SetSearchQuery(const std::string& query) {

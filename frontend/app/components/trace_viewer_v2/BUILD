@@ -80,6 +80,7 @@ wasm_cc_library(
         "@com_google_absl//absl/time",
         "@imgui",
         "@org_xprof//frontend/app/components/trace_viewer_v2/fonts",
+        "@org_xprof//frontend/app/components/trace_viewer_v2/helper:time_formatter",
         "@org_xprof//frontend/app/components/trace_viewer_v2/timeline",
         "@org_xprof//frontend/app/components/trace_viewer_v2/timeline:data_provider",
     ],
