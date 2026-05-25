@@ -75,17 +75,20 @@ class TimeRange {
 
   // Adds two TimeRanges. While not representing a real-world time range
   // operation, this is used by `Animated<TimeRange>` for linear interpolation
-  // in its `Update` method.
+  // in its `Update` method. The result is a delta, not an interval, so we
+  // bypass the validating constructor — start may exceed end.
   TimeRange operator+(const TimeRange& other) const {
-    return {start_ + other.start_, end_ + other.end_};
+    return Raw(start_ + other.start_, end_ + other.end_);
   }
 
   // Subtracts two TimeRanges. While not representing a real-world time range
   // operation, this is used by `Animated<TimeRange>` to calculate the
   // difference between two TimeRanges, for example, to check if an animation
-  // has completed.
+  // has completed. The result is a delta, not an interval, so we bypass the
+  // validating constructor — start may exceed end (e.g. when zooming out the
+  // start delta is positive while the end delta is negative).
   TimeRange operator-(const TimeRange& other) const {
-    return {start_ - other.start_, end_ - other.end_};
+    return Raw(start_ - other.start_, end_ - other.end_);
   }
 
   TimeRange operator+(Microseconds val) const {
@@ -111,6 +114,15 @@ class TimeRange {
   bool operator!=(const TimeRange& other) const { return !(*this == other); }
 
  private:
+  // Constructs a TimeRange without validating that start <= end. Reserved for
+  // arithmetic operators that produce a delta rather than an interval.
+  static TimeRange Raw(Microseconds start, Microseconds end) {
+    TimeRange tr;
+    tr.start_ = start;
+    tr.end_ = end;
+    return tr;
+  }
+
   Microseconds start_ = 0.0, end_ = 0.0;
 
   static constexpr Microseconds kAbsoluteTolerance = 1e-4;
